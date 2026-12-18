@@ -255,6 +255,53 @@ TTT	0.886
             seguid(self.str_light_chain_one), seguid(self.str_light_chain_two)
         )
 
+    def test_checksum_edge_cases_and_c_python_parity(self):
+        """Test crc64/gcg edge cases (empty, 57-byte wrap, unicode, subclasses) and C/Python parity."""
+        from Bio.SeqUtils import CheckSum
+
+        class CustomStr(str):
+            pass
+
+        cases = [
+            "",
+            "A",
+            "a",
+            "ACGTACGTACGT",
+            "acgtACGTacgt",
+            "A" * 56,
+            "A" * 57,
+            "A" * 58,
+            "acgtMKRY0123-*" * 20,
+            "éèàüñ",
+            "\u03b1\u03b2\u03b3",
+            CustomStr("acgtACGT"),
+            Seq(""),
+            Seq("acgtACGT" * 20),
+            MutableSeq("acgtACGT" * 20),
+        ]
+        orig_c = CheckSum._c_checksum
+        for sample in cases:
+            CheckSum._c_checksum = orig_c
+            c_crc = crc64(sample)
+            c_gcg = gcg(sample)
+            CheckSum._c_checksum = None
+            try:
+                py_crc = crc64(sample)
+                py_gcg = gcg(sample)
+            finally:
+                CheckSum._c_checksum = orig_c
+            self.assertEqual(c_crc, py_crc, f"crc64 mismatch for {sample!r}")
+            self.assertEqual(c_gcg, py_gcg, f"gcg mismatch for {sample!r}")
+
+        # Non-ASCII 'ß'.upper() == 'SS' raises TypeError in gcg() both with and without C
+        with self.assertRaises(TypeError):
+            gcg("ß")
+        # Raw bytes still raise TypeError/AttributeError (matches pure-Python behavior)
+        with self.assertRaises(TypeError):
+            crc64(b"ACGT")
+        with self.assertRaises(AttributeError):
+            gcg(b"ACGT")
+
     def seq_checksums(
         self,
         seq_str,

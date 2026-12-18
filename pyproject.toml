@@ -186,6 +186,10 @@ sources = ["Bio/PDB/bcifhelpermodule.c"]
 name = "Bio.SeqIO._twoBitIO"
 sources = ["Bio/SeqIO/_twoBitIO.c"]
 
+[[tool.setuptools.ext-modules]]
+name = "Bio.SeqUtils._checksum"
+sources = ["Bio/SeqUtils/_checksum.c"]
+
 [dependency-groups]
 dev = [
     "setuptools>=74.1.0",

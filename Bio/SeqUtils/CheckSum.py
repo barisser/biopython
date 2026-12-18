@@ -12,6 +12,22 @@
 
 import binascii
 
+try:
+    from . import _checksum as _c_checksum
+except ImportError:
+    _c_checksum = None
+
+
+def _as_c_input(seq):
+    """Return an exact str/bytes/bytearray for the C fast path, or None to fall back."""
+    if type(seq) is str:
+        return seq
+    # Avoid importing Bio.Seq at module load time (circular import safety)
+    cls_name = type(seq).__name__
+    if cls_name in ("Seq", "MutableSeq") and type(seq).__module__ == "Bio.Seq":
+        return bytes(seq)
+    return None
+
 
 def crc32(seq):
     """Return the crc32 checksum for a sequence (string or Seq object).
@@ -65,6 +81,12 @@ def crc64(s):
     'CRC-DA4509DC64A87EBD'
 
     """
+    if _c_checksum is not None:
+        raw = _as_c_input(s)
+        if raw is not None:
+            res = _c_checksum.crc64(raw)
+            if res is not NotImplemented:
+                return res
     crcl = 0
     crch = 0
     for c in s:
@@ -96,6 +118,12 @@ def gcg(seq):
     5688
 
     """
+    if _c_checksum is not None:
+        raw = _as_c_input(seq)
+        if raw is not None:
+            res = _c_checksum.gcg(raw)
+            if res is not NotImplemented:
+                return res
     index = checksum = 0
     for char in seq:
         index += 1
